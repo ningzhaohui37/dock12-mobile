@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="screen-orientation" content="landscape">
+<meta name="x5-orientation" content="landscape">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e13">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>DOCK 12 · 手机轻量漫游</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='%23ffbc50' d='M1 5H25L35 17L24 31H11L22 17L17 11H6ZM0 14H14L18 18L8 31H0L10 18Z'/%3E%3C/svg%3E">
+<style>*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#080d13;--amber:#ffc257;--white:#f3f5f8;--faint:#b4c0ce;--line:#ebf3ff25;--sheet:rgba(13,19,26,.84);font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body,html{margin:0;height:100%;width:100%;overflow:hidden;background:var(--ink);color:var(--white);user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;white-space:nowrap;gap:8px;padding:0 16px;border-radius:8px;min-height:41px;transition:background .18s,color .18s,box-shadow .18s;touch-action:manipulation}
+button:hover{background:#ffffff17}
+button:active{background:#ffffff25}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+button svg,#gestures svg,#status svg{width:19px;height:19px;flex:none}
+#hangar{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#hangar:active{cursor:grabbing}
+#hud{position:absolute;inset:0;pointer-events:none;font-size:13px;background:linear-gradient(to bottom,rgba(4,9,15,.76),rgba(4,8,12,.26) 9%,transparent 19%,transparent 76%,rgba(4,9,15,.26) 87%,rgba(3,7,12,.85));font-weight:500}
+header,footer{position:absolute;left:clamp(20px,3vw,60px);right:clamp(20px,3vw,60px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px}
+header{top:max(25px,env(safe-area-inset-top))}
+footer{bottom:max(30px,env(safe-area-inset-bottom))}
+.brand{display:flex;gap:11px;font:800 22px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:1.6px;align-items:center;white-space:nowrap;text-shadow:0 1px 10px #04081195}
+.brand svg{height:29px;width:36px;color:var(--amber);filter:drop-shadow(0 2px 8px #0005)}
+.brand b,.splash-title b{color:var(--amber);font-weight:inherit}
+nav,.cluster,.toolbar,#panel,#notice,#actionHint button{pointer-events:auto;background:var(--sheet);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.18);-webkit-backdrop-filter:blur(18px) saturate(1.18);box-shadow:0 6px 28px #0004}
+nav,.cluster,.toolbar{display:flex;align-items:center;justify-content:center;border-radius:13px;padding:5px;gap:3px}
+nav button{min-height:34px;padding:0 17px;font-size:13px;color:#c7d1dc;border-radius:8px}
+nav button[aria-pressed=true]{background:#edf3fc1c;color:#fff;box-shadow:0 1px 5px #0003}
+nav button[aria-pressed=true]::after{content:"";display:block;position:absolute;height:2px;bottom:0;width:21px;border-radius:2px;background:var(--amber)}
+nav button span{display:inline-flex;align-items:center;gap:8px}
+nav .chip{display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:#eeeef3;border:1px solid #ffffff36;border-radius:1px}
+nav .red{background:#ec594b}
+nav svg{width:17px;height:17px}
+.cluster{justify-self:end;gap:1px}
+.cluster button,.toolbar .icon{width:37px;min-height:34px;padding:0}
+.cluster [aria-pressed=true],.toolbar .on{color:var(--amber);background:#ffc2571a}
+.toolbar{padding:7px;gap:3px;box-shadow:0 8px 28px #0006}
+.toolbar>button{font-weight:550;letter-spacing:.4px;font-size:13px;height:43px}
+.toolbar button span{display:flex;gap:5px;align-items:center}
+.toolbar .main,#actionHint button{color:#231a0a;background:var(--amber);font-weight:680}
+.toolbar .main:hover,#actionHint button:hover{background:#ffd780}
+.divider{height:20px;border-left:1px solid var(--line);margin:0 5px}
+#gestures{justify-self:end;display:flex;align-items:center;gap:9px;line-height:1.7;color:#e1e6ed;font-size:12px;font-weight:400;white-space:nowrap;text-shadow:0 1px 5px #000}
+#status{display:flex;flex-direction:column;gap:5px;white-space:nowrap;text-shadow:0 2px 9px #000}
+#status small,.overline,.read{font:600 10px/1.3 'SFMono-Regular',Consolas,monospace;letter-spacing:1.65px;color:var(--amber)}
+#status small{display:flex;align-items:center;gap:8px}
+#status small:before{content:"";width:6px;height:6px;background:var(--amber);border-radius:50%}
+#status strong{font-size:17px;font-weight:560;letter-spacing:1.4px}
+#panel{position:absolute;top:89px;right:clamp(20px,3vw,60px);width:min(314px,calc(100% - 32px));max-height:calc(100% - 201px);overflow-y:auto;padding:17px;border-radius:16px}
+#panel .heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 13px;font-size:16px;font-weight:600}
+.heading button{min-height:26px;width:28px;padding:0}
+#panel .row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:0 4px;min-height:39px}
+#panel .row+.row{border-top:1px solid #fff1}
+#panel button.row{width:100%;padding:0 9px;min-height:44px}
+#panel .hint{line-height:1.7;margin:10px 5px 0;color:var(--faint);font-size:12px}
+#panel button svg{width:17px}
+#panel .row [data-bulb]{position:relative;width:30px;height:17px;border-radius:10px;background:#687481;display:block}
+#panel .row [data-bulb]::after{content:"";position:absolute;inset:3px auto auto 3px;width:11px;height:11px;background:white;border-radius:50%}
+#panel .row[aria-pressed=true] [data-bulb]{background:var(--amber)}
+#panel .row[aria-pressed=true] [data-bulb]::after{left:auto;right:3px;background:#251b0c}
+#panel input{width:54%}
+#panel kbd,#actionHint kbd{font:500 11px ui-monospace,monospace;letter-spacing:.5px;border:1px solid #d1dcec4a;padding:3px 7px;border-radius:5px}
+#panel .pick[aria-pressed=true]{background:#ffc25720;color:var(--amber)}
+#notice,#actionHint{position:absolute;left:50%;transform:translateX(-50%);max-width:88vw;width:max-content}
+#notice{opacity:0;transition:opacity .25s;top:88px;pointer-events:none;line-height:1.5;padding:9px 17px;border-radius:12px;text-align:center}
+#notice.show{opacity:1}
+#actionHint{bottom:112px;pointer-events:auto}
+#actionHint kbd{border-color:#4026086e}
+.movie{width:min(62vw,800px)}
+.movie input{min-width:36px;flex:1;margin:0 12px}
+.movie output{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.6px}
+input{accent-color:var(--amber);cursor:pointer}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 46%,#192636,#0b1119 56%,#06090d);z-index:3;transition:opacity .38s}
+.splash{width:min(270px,65vw);text-align:center}
+.splash-title{font:bold 30px/1 Arial,sans-serif;letter-spacing:5px}
+.track{height:2px;background:#384351;margin:26px 0 12px}
+.track b{display:block;background:var(--amber);height:100%;width:2%;transition:width .22s}
+.read{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1.25px;color:#bec8d6}
+#warning{position:absolute;z-index:5;left:10%;right:10%;top:18%;padding:22px 25px;background:#30160f;color:#ffddb8;user-select:text;font:14px/1.7 monospace;overflow-wrap:anywhere}
+@media(max-width:1110px){#gestures{font-size:11px;gap:4px}#gestures svg{display:none}.toolbar>button{padding:0 12px}.brand{font-size:19px}.brand svg{width:30px}#status strong{font-size:15px}}
+@media(max-width:990px){footer{display:flex;justify-content:center}#status,#gestures{display:none}.movie{width:min(90vw,740px)}nav button{padding:0 11px}.cluster button{width:33px}.brand{letter-spacing:1px;gap:7px}}
+@media(max-width:780px){
+  header{display:flex;justify-content:space-between;top:max(13px,env(safe-area-inset-top));left:16px;right:16px}
+  nav{position:absolute;left:50%;top:55px;transform:translateX(-50%);gap:0;padding:4px}
+  nav button{padding:0 13px;min-height:34px;gap:6px}
+  .brand{font-size:18px}.cluster button{min-height:34px;width:36px}
+  footer{left:10px;right:10px;bottom:max(16px,env(safe-area-inset-bottom))}
+  .toolbar{padding:5px;gap:1px}
+  .toolbar>button{padding:0 11px;letter-spacing:0;font-size:12px;gap:6px}
+  .divider{margin:0 2px}
+  #panel{top:121px;right:15px;max-height:calc(100% - 224px)}
+  #notice{top:122px;font-size:12px}
+  #actionHint{bottom:97px}
+  .movie{width:96vw}
+}
+@media(max-width:620px){
+  .toolbar:not(.movie){display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(98%,460px)}
+  .toolbar:not(.movie)>button{padding:4px 1px;height:57px;flex-direction:column;gap:4px;font-size:11px;min-width:0;width:auto}
+  .toolbar .divider{display:none}
+  .toolbar>button svg{width:20px;height:20px}
+  .movie button{padding:0 7px}.movie output{font-size:10px;letter-spacing:0}.movie input{margin:0 4px}
+}
+@media(max-width:380px){nav button{padding:0 9px;font-size:12px}.brand{font-size:15px}.brand svg{width:25px}.cluster button{width:32px}footer{left:3px;right:3px}}
+@media(max-height:530px) and (min-width:610px){
+  header{display:flex;justify-content:space-between;top:10px;left:12px;right:12px}
+  .brand span{display:none}nav{position:static;transform:none}
+  nav button{padding:0 10px}.cluster button{width:32px}
+  footer{bottom:9px}.toolbar>button{height:36px;min-height:36px}
+  #panel{top:61px;max-height:calc(100% - 130px)}#notice{top:61px}#actionHint{bottom:70px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Flight director. Text is kept outside the central cockpit glazing. */
+#avionics{--unit:#89f5ff;pointer-events:none;position:absolute;inset:0;overflow:hidden;text-shadow:0 1px 4px #041827,0 0 13px #001420ac;font-variant-numeric:tabular-nums}
+#avionics.ember{--unit:#ffbb73}
+#avionics .letter{position:absolute;left:0;width:100%;height:0;transition:height .5s ease;background:#06090fba}
+#avionics .letter.top{top:0}#avionics .letter.bottom{bottom:0}
+#avionics.sync .letter{height:10.5%}
+#avionics.inspect #boot,#avionics.inspect #airdata,#avionics.inspect #pitchMark{opacity:.15}
+#boot,#controlsTip,#flightInfo,#tape{position:absolute;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#boot{bottom:max(151px,24%);display:flex;flex-direction:column;align-items:center;background:linear-gradient(90deg,transparent,#06121ed9 24%,#06121ed9 76%,transparent);padding:16px 15%;width:max-content;gap:9px}
+#boot small,#flightInfo,#tape,.meter small{font:600 11px/1.25 ui-monospace,'SFMono-Regular',monospace;letter-spacing:2.1px;color:var(--unit)}
+#boot strong{font-size:21px;letter-spacing:4px;font-weight:600}
+.syncBars{display:flex;gap:4px;transform:skew(-24deg)}
+.syncBars i{width:30px;height:3px;background:#c9ecff44;transition:background .25s}
+.syncBars .lit{background:var(--unit);box-shadow:0 0 7px var(--unit)}
+#controlsTip,#flightInfo{border-radius:6px;backdrop-filter:blur(7px);background:#081826aa}
+#controlsTip{bottom:108px;font-size:13px;letter-spacing:1px;padding:8px 17px}
+#flightInfo{display:flex;gap:13px;align-items:center;bottom:108px;padding:9px 15px;letter-spacing:1px;font-family:inherit;font-size:12px}
+#flightInfo i{display:block;height:11px;border-right:1px solid #bde9ff66}
+#flightInfo em{height:6px;width:6px;border-radius:50%;background:var(--unit);box-shadow:0 0 9px var(--unit)}
+#avionics.air #controlsTip{bottom:152px}
+#tape{top:95px;display:flex;gap:9px;align-items:center;font-size:13px}
+#tape i{display:block;height:9px;width:87px;background:repeating-linear-gradient(90deg,currentColor 0px 1px,transparent 1px 11px);filter:drop-shadow(0 1px 2px #123);border-bottom:1px solid;opacity:.88}
+#tape b{background:#071b2b85;border:1px solid #badeff47;padding:4px 7px;border-radius:4px}
+#tape:after{position:absolute;content:"";top:110%;left:calc(50% - 4px);border:4px solid transparent;border-top-color:currentColor}
+.meter{display:grid;gap:6px;position:absolute;top:47%;text-align:center;transform:translateY(-50%);font-family:ui-monospace,'SFMono-Regular',monospace;min-width:65px;padding:10px;font-weight:500;color:white;background:linear-gradient(90deg,#081b2bb8,transparent);border-left:1px solid var(--unit)}
+.meter.ias{left:4.5%}.meter.altitude{right:4.5%;border-left:none;border-right:1px solid var(--unit);background:linear-gradient(-90deg,#081b2bb8,transparent)}
+.meter i{position:absolute;left:-1px;top:0;width:4px;height:100%;background:repeating-linear-gradient(0deg,#d3f4ff93 0px 1px,transparent 1px 6px)}
+.meter em{position:absolute;left:0;bottom:0;width:3px;min-height:2px;height:calc(var(--speed)*100%);background:var(--unit);box-shadow:0 0 8px var(--unit)}
+.meter.altitude i,.meter.altitude em{left:auto;right:-1px}
+.meter.altitude em{height:calc(var(--alt)*100%)}
+.meter b{font-size:25px;letter-spacing:1px;font-weight:560}.meter small{font-size:10px;letter-spacing:1px}
+#pitchMark{position:absolute;left:50%;top:45%;color:var(--unit);display:flex;gap:10px;align-items:center;filter:drop-shadow(0 1px 2px #081b2b)}
+#pitchMark i{width:25px;height:5px;border-top:1px solid}
+#pitchMark i:nth-child(2){width:7px;height:7px;border:1px solid;border-radius:50%}
+#pitchMark i:first-child{border-right:1px solid}#pitchMark i:last-child{border-left:1px solid}
+#tray .held,#tray [data-act="hold"]{touch-action:none}
+#tray button.holding{box-shadow:inset 0 0 0 2px var(--amber);background:#fca2355c;color:#fff}
+#panel{z-index:2}header,footer{z-index:1}
+@media(max-width:970px){nav button{padding:0 9px;gap:5px}.brand{font-size:17px}.brand svg{width:26px}.cluster button{width:31px}}
+@media(max-width:900px) and (min-height:531px){
+  header{display:flex;justify-content:space-between;top:max(13px,env(safe-area-inset-top));left:16px;right:16px}
+  nav{position:absolute;left:50%;top:55px;transform:translateX(-50%);gap:0;padding:4px}
+  #panel{top:121px;right:15px;max-height:calc(100% - 224px)}
+  #notice,#tape{top:122px}
+  #flightInfo,#controlsTip{bottom:96px}
+  #avionics.air #controlsTip{bottom:138px}
+}
+@media(max-width:500px){
+  nav{width:calc(100vw - 16px)}
+  nav button{padding:0 8px;font-size:12px;gap:4px;flex:auto}
+  nav button span{gap:4px}nav button svg{width:15px}
+  .cluster button{width:31px}.brand{gap:5px;font-size:16px}.brand svg{width:23px}
+  .meter.ias{left:10px}.meter.altitude{right:10px}
+  .meter{min-width:42px;padding:8px;gap:3px}.meter b{font-size:18px}
+  #controlsTip{font-size:11px;letter-spacing:0;max-width:95vw;white-space:normal}
+  #tape i{width:57px}
+  #flightInfo{bottom:100px}
+  #avionics.air #controlsTip{bottom:142px}
+}
+@media(max-width:410px){nav button>svg{display:none}nav button{padding:0 5px}}
+@media(max-height:530px){#tape{top:65px}#flightInfo,#controlsTip{bottom:72px}#avionics.air #controlsTip{bottom:112px}#boot{bottom:104px}#notice{top:63px}}
+@media(max-height:530px) and (max-width:780px){nav button>svg{display:none}.cluster button{width:28px}nav button{font-size:11px;padding:0 7px}}
+
+#routeMap{width:100%;height:auto;border-radius:8px;border:1px solid #cde4ff27;background-color:#081321}
+#navDistance{color:var(--amber);font-size:12px}
+@media(max-width:385px){.cluster button{width:27px}.cluster button svg{width:16px}.brand{font-size:14px;letter-spacing:0}.brand svg{width:20px}}
+@media(min-width:901px) and (max-width:1010px){.cluster button{width:29px}nav button{padding:0 8px;gap:4px}header{gap:10px}}
+@media(max-height:530px) and (max-width:690px){header{gap:6px}nav button{padding:0 6px;gap:2px}.cluster{gap:0}.cluster button{width:26px}}
+
+#townTools{pointer-events:auto;position:absolute;left:clamp(18px,3vw,60px);top:87px;display:flex;align-items:center;gap:3px;padding:4px;border-radius:11px;background:var(--sheet);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 6px 25px #00101b36}
+#townTools button,#townTools small{padding:0 12px;min-height:32px;gap:6px;font-size:12px}
+#townTools small{display:flex;align-items:center;color:#f9d897;border-left:1px solid var(--line)}
+#townTools button svg{width:16px;height:16px}
+#townTools .land{background:#ffc25722;color:#ffd078}
+#streetMap{width:100%;border-radius:8px}
+@media(min-width:901px) and (max-width:1190px){nav button{padding:0 8px;gap:5px}nav{gap:0}}
+@media(min-width:901px) and (max-width:1060px){nav button{padding:0 7px;font-size:12px}nav button svg{display:none}.cluster button{width:28px}header{gap:9px}}
+@media(max-width:900px) and (min-height:531px){#townTools{top:124px;left:16px}#avionics.air #tape{top:133px;right:24px;left:auto;transform:none}}
+@media(max-width:680px){nav button>svg,nav button .chip{display:none}nav button{padding:0 9px}#townTools button,#townTools small{padding:0 9px}#tape i{width:40px}}
+@media(max-width:460px){nav button{font-size:11px;padding:0 4px;letter-spacing:0}#townTools button{min-height:29px;font-size:11px}#townTools{left:10px}#avionics.air #tape{right:12px}#tape i{width:24px}}
+@media(max-height:530px){#townTools{top:63px;left:12px}#townTools button{min-height:27px;padding:0 7px}nav button>svg{display:none}}
+
+#lineup{display:flex;position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#101a29e8;color:#e6eef7;align-items:center;gap:7px;padding:5px 9px;border-radius:13px;white-space:nowrap;max-width:96vw;font-size:13px}
+#lineup b{font:700 16px Arial;letter-spacing:2px;padding-left:6px}
+#lineup i,#lineup a{font-style:normal;text-decoration:none;color:var(--amber)}
+#lineup button{min-height:28px;padding:4px 10px;background:#344359;border-radius:7px}#lineup button:hover{background:#495972}
+#lineup a{padding:0 8px}
+@media(max-width:644px){#lineup b,#lineup span{display:none}#lineup{gap:3px;font-size:12px}#lineup button{padding:3px 6px}}
+
+#townTools .time[aria-pressed=true]{background:#ffd29223;color:#ffcf81}
+#hud.valley{background:linear-gradient(to top,#18162c45,transparent 12%)}
+.valley .brand,.valley #status,.valley #gestures{display:none}
+.valley header{display:flex;justify-content:flex-end;top:16px;right:18px;left:18px}.valley #views{position:absolute;left:50%;transform:translateX(-50%)}
+.valley #townTools{top:78px;left:18px}
+.valley #townTools,.valley .cluster,.valley .toolbar{background:#231f2fd9;box-shadow:0 5px 22px #27191f20;border-color:#fff4}
+.valley footer{display:flex;justify-content:center;bottom:16px}
+.valley .toolbar{padding:4px}
+.valley .toolbar>button{height:35px}
+@media(max-width:610px){.valley #townTools small,.valley #townTools .time svg{display:none}.valley #townTools{left:9px;top:12px}.valley header{right:9px;top:12px}.valley .cluster button{width:30px}.valley #townTools button{padding:0 8px}}
+
+
+body{overscroll-behavior:none;-webkit-touch-callout:none}
+#rotateHint{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:19px;text-align:center;background:radial-gradient(ellipse at 50% 43%,#213144,#0c121a 62%,#070b10);line-height:1.9;font-size:14px;color:#c9d4e2}
+#rotateHint svg{width:96px;color:var(--amber);margin-top:14px}
+#rotateHint strong{font-size:22px;letter-spacing:.08em;color:#fff}
+#rotateFull{background:#ffc257;color:#161405;font-weight:600;padding:0 22px}
+#tray button{touch-action:none}
+@media(orientation:landscape) and (max-height:550px){
+  :root{--safeL:max(10px,env(safe-area-inset-left));--safeR:max(10px,env(safe-area-inset-right));--floor:max(8px,env(safe-area-inset-bottom))}
+  header,.valley header{display:flex;justify-content:space-between;gap:6px;top:max(7px,env(safe-area-inset-top));left:var(--safeL);right:var(--safeR)}
+  .valley header{left:auto}
+  header .brand,#status,#gestures{display:none}
+  nav{position:relative;left:auto;top:auto;transform:none;gap:0;padding:3px;min-width:0}
+  nav button{padding:0 clamp(5px,1.28vw,13px);min-height:34px;gap:2px;font-size:12px}
+  nav button span{gap:5px}
+  .cluster{gap:0;padding:3px}
+  .cluster button{width:35px;min-height:34px}
+  #townTools{left:var(--safeL);top:55px;padding:3px}
+  #townTools button{min-height:32px}
+  .valley #townTools{left:var(--safeL);top:7px}
+  footer,.valley footer{display:flex;justify-content:center;bottom:var(--floor);left:var(--safeL);right:var(--safeR)}
+  #tray:not(.movie){display:flex;gap:1px;width:max-content;max-width:100%;padding:4px}
+  #tray:not(.movie)>button{height:37px;min-height:37px;flex-direction:row;padding:0 clamp(6px,1.22vw,12px);font-size:12px;letter-spacing:0;gap:5px}
+  #tray button[data-act=hold],#tray button[data-act=thrust]{padding:0 16px}
+  #panel{right:var(--safeR);top:54px;max-height:calc(100% - 110px - var(--floor));padding:12px;overscroll-behavior:contain}
+  #notice{top:55px;max-width:55vw;font-size:11px}
+  #actionHint{bottom:calc(var(--floor) + 55px)}
+  #actionHint kbd{display:none}
+  #tape{top:60px}
+  #flightInfo,#controlsTip{bottom:calc(var(--floor) + 55px)}
+  .meter.ias{left:var(--safeL)}.meter.altitude{right:var(--safeR)}
+}
+@media(orientation:landscape) and (max-height:550px) and (max-width:760px){
+  nav button{padding:0 .96vw;font-size:11px}
+  nav button .chip,#tray:not(.movie)>button:not(.icon) svg,#tray .divider{display:none}
+  .cluster button{width:31px}
+  #tray:not(.movie)>button{padding:0 1.5vw}
+}
+@media(orientation:landscape) and (max-height:550px) and (max-width:620px){
+  nav button{padding:0 .75vw}.cluster button{width:28px}
+  #tools [data-act=help],#townTools small{display:none}
+  #tray:not(.movie)>button{padding:0 1.2vw;font-size:11px}
+}
+
+#panel.guidePanel{left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(825px,94vw);max-height:calc(100% - 40px);background:#101b28f7;border-color:#cbe0fa38;overflow:auto;padding:17px 20px;box-shadow:0 12px 34px #03060b65}
+.mapping{background:linear-gradient(#02070f64,#02070f50)!important}
+.mapping footer,.mapping header,.mapping #actionHint,.mapping #townTools{visibility:hidden}
+#panel.guidePanel .heading{display:flex;align-items:center;gap:16px;margin:0 0 13px}
+.guidePanel .heading b{font-size:17px;letter-spacing:1px}
+#panel .mapTab{margin-right:auto;display:flex;gap:1px;padding:3px;background:#080e18;border-radius:10px}
+#panel .mapTab button{width:auto;min-height:33px;font-size:13px;gap:6px;padding:0 16px;color:#c2cfda}
+#panel .mapTab button[aria-pressed=true]{color:#ffc567;background:#ffc15724}
+#panel .heading [data-act="dismiss"]{background:#ffffff0f;width:34px;min-height:34px}
+#panel .guideBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(151px,22%);align-items:stretch;gap:16px}
+.guideArea{border-radius:11px;overflow:hidden;display:grid;place-items:center;background:#081521}
+#streetMap{display:block;cursor:pointer;width:100%;height:auto;touch-action:manipulation}
+#panel .destinations{display:flex;flex-direction:column;gap:4px;overflow:auto;overscroll-behavior:contain}
+#panel .destinations button{flex:1;font-size:13px;background:#ffffff07;min-height:38px;padding:0 10px}
+.destinations button span{display:flex;gap:8px;align-items:center;width:100%}
+.destinations b{display:inline-grid;place-items:center;font:600 11px system-ui;border:1px solid #c3d6ed55;border-radius:50%;width:20px;height:20px}
+.destinations button svg{margin-left:auto}
+#panel .destinations button.here,#panel .destinations button:hover{color:#ffd48a;background:#ffbe5420}
+.guideNote{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:#c8d3dd}
+.guideNote i{width:12px;height:14px;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);background:#6cf5ff}
+.guideNote span{margin-left:auto;color:#aebaca}
+@media(orientation:landscape) and (max-height:600px){
+  #panel.guidePanel{max-height:calc(100% - 12px - env(safe-area-inset-bottom));top:calc(50% - env(safe-area-inset-bottom)/2);width:min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)),calc((100dvh - 108px - env(safe-area-inset-bottom))*1.762 + 185px));padding:10px 12px;border-radius:14px}
+  #panel.guidePanel .heading{margin-bottom:7px;gap:12px}
+  .guidePanel .heading b{font-size:15px}
+  #panel .guideBody{grid-template-columns:minmax(0,1fr) 151px;gap:10px}
+  .guideNote{font-size:10px;margin-top:5px}
+  #panel .destinations{max-height:calc(100dvh - 108px - env(safe-area-inset-bottom));gap:2px}
+  #panel .destinations button{min-height:34px;font-size:12px}
+  #panel .mapTab button{min-height:29px;font-size:12px}
+}
+@media(max-height:347px){.guideNote{display:none}#panel .destinations{max-height:calc(100dvh - 88px - env(safe-area-inset-bottom))}}
+@media(orientation:portrait) and (max-width:690px){
+  #panel .guideBody{display:flex;flex-direction:column;gap:10px}
+  #panel .destinations{display:grid;grid-template-columns:1fr 1fr}
+  #panel.guidePanel{padding:12px}.guideNote span{display:none}
+  #panel.guidePanel .heading{gap:5px}#panel .mapTab button{padding:0 9px}
+}
+
+#joystick{position:absolute;display:none;z-index:2;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none;cursor:move;border:1px solid #f9fcff70;border-radius:50%;background:radial-gradient(closest-side,#0f152138 58%,#08142365 61%,#09192957 86%,#192e4956 90%);box-shadow:inset 0 0 15px #050b1a22,0 4px 12px #03091433;place-items:center}
+#joystick svg{position:absolute;inset:0;width:100%;height:100%;color:#ebf5ffda;pointer-events:none}
+#joystick i{border-radius:50%;width:42%;height:42%;border:1px solid #fffc;box-shadow:inset 0 1px 3px #fffc,0 2px 7px #10172d52;background:linear-gradient(#f6faff96,#e0edf86b);pointer-events:none;transition:transform 85ms ease-out}
+#joystick.pressed{border-color:#ffd696b3}
+#joystick.pressed i{background:#ffd38bbd;transition:none}
+@media(orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-height:550px) and (max-width:1020px){
+  #joystick{display:grid;width:clamp(78px,26vh,116px);aspect-ratio:1;left:max(23px,calc(env(safe-area-inset-left) + 15px));bottom:calc(max(58px,15vh) + env(safe-area-inset-bottom))}
+  #avionics.air #controlsTip{display:none}
+  #avionics.air .ias{top:41%}
+  .mapping #joystick{display:none}
+}
+@media(orientation:landscape) and (max-height:335px){
+  #joystick{width:72px;bottom:calc(52px + env(safe-area-inset-bottom))}
+  .meter{top:40%}
+}
+#joystick.walking:before{content:"推到底跑步";position:absolute;bottom:calc(100% + 6px);font-size:11px;letter-spacing:1px;font-weight:600;white-space:nowrap;background:#0a182d82;border-radius:10px;padding:2px 7px;pointer-events:none;text-shadow:0 1px 2px #12182788}
+#joystick.walking.pressed:before{content:"行走"}
+#joystick.walking.running:before{content:"跑步";background:var(--amber);color:#172334;text-shadow:none}
+#joystick.walking.running{border-color:var(--amber);box-shadow:inset 0 0 0 3px #ffbc5454,0 0 12px #ffbd554a}
+#joystick.walking.running i{background:var(--amber)}
+@media(max-height:325px){#joystick.walking:before{display:none}}
+@media (pointer:coarse){
+  nav,.cluster,.toolbar,#townTools,#notice,#actionHint button{
+    -webkit-backdrop-filter:none;backdrop-filter:none
+  }
+}
+
+@media(max-width:1020px){
+ .valley header{left:var(--safeL,10px);right:var(--safeR,10px);justify-content:space-between;gap:6px}
+ .valley #views{position:relative;left:auto;transform:none}
+ .valley #townTools{top:55px}
+ nav .walkTab{white-space:nowrap;padding-inline:9px}
+}
+@media (max-width:760px){
+ #views:has(.walkTab)>button[data-act=neighborhood],#views:has(.walkTab)>button[data-act=wide],#views:has(.walkTab)>.divider{display:none}
+}
+
+#actionHint:has(button[data-act=akFloor1]){display:flex;gap:5px}
+#actionHint[hidden]{display:none!important}
+#actionHint button:disabled{opacity:.66}
+#views:has(.walkTab){max-width:calc(100vw - 186px);overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+#views .walkTab{flex:none;white-space:nowrap;padding-inline:9px}
+@media(max-width:860px){#views:has(.walkTab){max-width:calc(100vw - 138px)}}
+.driveTab{font-size:12px;line-height:36px;white-space:nowrap;padding:0 14px;color:#f3ede1}
+.driveTab b{color:#ffbe61;font-style:italic;letter-spacing:1.4px}
+.driving #status strong{font-variant-numeric:tabular-nums}
+#tray button[data-act=pedal],#tray button[data-act=reverse],#tray button[data-act=footbrake]{touch-action:none}
+@media(max-width:940px),(pointer:coarse){
+ .driving #status{display:block;position:fixed;left:14px;top:88px;padding:5px 11px;background:#101726c4;border-radius:7px}
+ .driving #status small{font-size:8px}
+ .driving #status strong{font-size:14px;display:block}
+ .driving #tray:not(.movie)>button{padding:0 1.37vw;font-size:11px;min-height:36px}
+ .driving #actionHint{pointer-events:auto}
+}
+@media(max-width:683px){.driving #tray:not(.movie)>button{padding:0 .89vw}}
+.driving #joystick.walking:before,.driving #joystick.walking.pressed:before,.driving #joystick.walking.running:before{content:"转向 · 调速";color:#fff;background:#101928aa}
+@media(min-width:690px) and (max-height:525px){
+ #panel .destinations:has([data-act=place9]){gap:1px}
+ #panel .destinations:has([data-act=place9]) button{min-height:max(26px,calc(10dvh - 13px));font-size:11px}
+ #panel .destinations:has([data-act=place9]) b{width:17px;height:17px;font-size:10px}
+}
+#townTools .flip{border-left:1px solid #ffffff22;color:#ffd391;font-variant-numeric:tabular-nums}
+#townTools .flip[aria-pressed=true]{color:#99ffd1;background:#0ea16838}
+@media(max-width:700px){#townTools .flip{padding-inline:8px;font-size:11px}}
+
+/* Shop cabinet controls leave the entire 3D prize bed uncovered. */
+#hud.catching{background:linear-gradient(90deg,#2e102888,transparent 29% 71%,#2e102888)}
+.catching>header,.catching>#townTools,.catching>footer,.catching>#notice,.catching>#actionHint,.catching>#panel{display:none!important}
+.catching #joystick.walking:before{content:"前后左右"}
+#catchUi{--edge:clamp(14px,2.6vw,42px);--top:max(env(safe-area-inset-top),3.2vh);--right:max(env(safe-area-inset-right),var(--edge));--left:max(env(safe-area-inset-left),var(--edge));font-size:clamp(12px,1.05vw,18px)}
+#catchUi button,#catchGuide,#catchRead,#catchGo>span{background:#251623e6;border:1px solid #ffebd759;box-shadow:0 5px 19px #37172740;border-radius:12px;padding:0 1em}
+#catchUi button{pointer-events:auto;min-height:46px;color:#fff7eb}
+#catchUi button:enabled:hover{background:#553043}
+#catchUi button:disabled{opacity:.73}
+#catchUi kbd{font:500 .8em system-ui;color:#ffe9d6;min-width:1.38em}
+#catchUi aside,#catchRead,#catchGuide,#catchGo{position:absolute}
+#catchUi aside{display:flex;gap:.45em;top:var(--top);left:var(--left)}
+#catchUi aside:nth-child(2){left:auto;right:var(--right)}
+#catchRead{top:calc(var(--top) + 62px);left:var(--left);display:grid;gap:.34em;padding:1em 1.22em;color:#fff3e8}
+#catchRead small,#album small{color:#ffc3b4;letter-spacing:.11em;font-weight:600}
+#catchRead b{font-size:1.1em;font-weight:600}
+#catchGuide{top:calc(var(--top) + 62px);right:var(--right);width:clamp(136px,16vw,211px);height:auto;padding:5px}
+#catchGo{bottom:max(6.5vh,env(safe-area-inset-bottom));right:var(--right);display:grid;gap:9px;text-align:center}
+#catchGo>span{padding:.58em .8em;font-size:.9em}
+#catchGo button{background:#ffdfb5;color:#652636;min-width:126px;min-height:56px;font-size:1.16em;font-weight:700}
+#catchGo button:enabled:hover{background:#fff2c2}
+#catchGo kbd{color:#6a283e;border-color:#762a42a6}
+#album{position:absolute;inset:0;background:#2b132a98;display:grid;place-items:center;pointer-events:auto}
+#album article{background:#301e2df5;color:#fff2e8;border-radius:23px;border:1px solid #ffd7b88c;box-shadow:0 20px 115px #1c0d1ecc;text-align:center;width:min(92vw,82vh,736px);padding:2.8vh 2vw}
+#album article h2{font-size:clamp(16px,3vh,32px);line-height:1.2;margin:.4em 0 .9em;letter-spacing:.12em}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1em}
+#cards section{display:grid;place-items:center;gap:.34em}
+#cards canvas{border-radius:10%;width:100%;max-width:20vh;box-shadow:0 5px 20px #15071944}
+#cards b{margin-top:.41em}
+#cards .empty canvas{opacity:.48;filter:grayscale(90%)}
+#albumNote{margin:2.5vh auto;color:#f4d7cf}
+@media(max-height:530px),(pointer:coarse){
+ #catchUi kbd{display:none}
+ #catchUi aside{gap:5px}
+ #catchUi button{min-height:38px;padding:0 .85em}
+ #catchRead,#catchGuide{top:calc(var(--top) + 47px)}
+ #catchGuide{width:clamp(115px,16.8vw,182px);padding:3px}
+ #catchRead{padding:.76em .83em;font-size:11px}
+ #catchGo button{min-width:101px;min-height:48px}
+ #catchGo>span{display:none}
+ #album article{width:min(89vw,149vh,690px)}
+ #cards{gap:.46em}
+ #albumNote{margin:2vh auto}
+}
+@media(max-height:340px){#catchRead small,#album>article>small{display:none}#catchGuide{width:104px}}
+
+#views [data-act="wide"],#views [data-act="city"],#views [data-act="white"],#views [data-act="red"],#views [data-act="air"],#views [data-act="reset"],#tools [data-act="reset"],[data-act="returnLift"],[data-act="reboard"]{display:none!important}</style>
+</head>
+<body>
+<section id="rotateHint" role="status" hidden>
+  <span class="splash-title">DOCK <b>12</b></span>
+  <svg viewBox="0 0 104 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="12" y="42" width="80" height="43" rx="8"/><path d="M82 57v12M17 30q12-22 40-20 18 1 28 18m-1-17 2 18-18-2"/><path d="M30 63h15M37.5 55v16"/><circle cx="63" cy="67" r="2"/><circle cx="69" cy="59" r="2"/>
+  </svg>
+  <strong>请把手机横过来</strong>
+  <span>横屏后自动进入游戏<br>若画面没有旋转，请关闭竖排方向锁定</span>
+  <button id="rotateFull" hidden>全屏横向游玩</button>
+</section>
+<canvas id="hangar" tabindex="0" aria-label="Dock 12 实时三维机库，拖动调整视角，滚轮缩放"></canvas>
+<div id="hud" hidden>
+  <header>
+    <div class="brand"><svg viewBox="0 0 40 32" fill="currentColor" aria-hidden="true"><path d="M0 2h26l12 13-12 15H15l12-15-6-6H6Zm0 10h16l4 4L8 30H0l11-14H4Z"/></svg><span>DOCK <b>12</b></span></div>
+    <nav id="views" aria-label="选择场景"></nav>
+    <div id="tools" class="cluster"></div>
+  </header>
+  <div id="townTools" hidden></div>
+  <div id="avionics" hidden></div>
+  <div id="notice" role="status"></div>
+  <aside id="panel" hidden></aside>
+  <div id="joystick" role="group" aria-label="移动摇杆" hidden><i></i><svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m45 12 5-4 5 4M45 88l5 4 5-4M12 45l-4 5 4 5M88 45l4 5-4 5"/></svg></div>
+  <div id="actionHint" hidden></div>
+  <footer>
+    <div id="status"></div>
+    <div class="toolbar" id="tray"></div>
+    <div id="gestures"></div>
+  </footer>
+</div>
+<div id="loading">
+  <div class="splash"><span class="splash-title">DOCK <b>12</b></span>
+  <div class="track"><b id="progress"></b></div>
+  <div class="read"><span id="step">载入轻量街区</span><span id="percent">0%</span></div></div>
+</div>
+<div id="warning" role="alert" hidden></div>
+
+<script src="./lite.js"></script>
+<!--
+three/LICENSE
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+meshoptimizer/LICENSE.md
+MIT License
+
+Copyright (c) 2016-2025 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@pixiv/three-vrm 3.5.5
+Copyright (c) 2019-2026 pixiv Inc.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+@dimforge/rapier3d-compat 0.21.0
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright 2020 Dimforge EURL
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+-->
+</body></html>
