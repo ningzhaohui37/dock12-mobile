@@ -15,6 +15,12 @@ def download(entry):
     assert not path.is_absolute() and ".." not in path.parts
     target = out / path
     target.parent.mkdir(parents=True, exist_ok=True)
+    if path.as_posix() == "index.html":
+        data = Path("release-index.html").read_bytes()
+        if len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise RuntimeError("Local entry hash mismatch")
+        target.write_bytes(data)
+        return len(data)
     url = base + quote(path.as_posix(), safe="/")
     digest = hashlib.sha256()
     n = 0
