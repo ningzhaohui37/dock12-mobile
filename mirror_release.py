@@ -148,3 +148,68 @@ assert v2_size == 365682339
 total_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 assert total_bytes < 1024**3, total_bytes
 print(f"Verified inspection candidate: {len(v2['files'])} files, {v2_size} bytes; path complete-v2/. All versions total {total_bytes} bytes.")
+
+
+# Third edition. Keep the earlier routes immutable. The offline build contains
+# 311 files. Publish only the shell and JS here, sharing V2's direct media references
+# by URL to stay under the Pages limit. No client-side patching.
+import zipfile
+
+patch = Path("complete-v3-patch.zip")
+sha256 = lambda data: hashlib.sha256(data).hexdigest()
+assert sha256(patch.read_bytes()) == "d2d015eee9e4048bd844d57b75484fb1a9b6f49df94e048db71fdfa17fd5d982"
+v3_out = out / "complete-v3"
+v3_out.mkdir()
+web_sums = []
+media = set()
+linked = set()
+with zipfile.ZipFile(patch) as z:
+    manifest_bytes = z.read("SHA256SUMS.txt")
+    assert sha256(manifest_bytes) == "2dcc93a5a17b07b459c7526d1689aa4f9ec38f22d8e65c96811c691e179392bf"
+    expected = {line[66:]: line[:64] for line in manifest_bytes.decode().splitlines()}
+    payload = z.read("assets.json")
+    assert len(expected) == 310 and expected.pop("assets.json") == sha256(payload)
+    v3 = json.loads(payload)
+    assert len(v3["assets"]) == 309 and v3["entry"] == "game-Q2RMEGTC.js"
+    for item in v3["assets"]:
+        key = item["path"]
+        path = Path(key)
+        assert not path.is_absolute() and ".." not in path.parts and key == path.as_posix()
+        data = z.read(key) if key in z.namelist() else (v2_out / key).read_bytes()
+        assert expected.pop(key) == item["sha256"] == sha256(data) and len(data) == item["bytes"], key
+        if key.startswith("media/"):
+            assert key not in z.namelist()
+            media.add(key)
+            item["path"] = "../complete-v2/" + key
+        else:
+            if key.startswith("app/") and key.endswith(".js"):
+                refs = re.findall(rb'"\./(media/[^"]+)"', data)
+                assert data.count(b"./media/") == len(refs)
+                linked.update(r.decode() for r in refs)
+                data = data.replace(b'"./media/', b'"../complete-v2/media/')
+            target = v3_out / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            item.update(bytes=len(data), sha256=sha256(data))
+        web_sums.append(item["sha256"] + "  " + item["path"])
+# The embedded hangar catalog has 11 geometry chunks and 12 cockpit
+# displays. Its nested relative URLs must resolve under the new root.
+nested = media - linked
+assert not expected and len(media) == 291 and linked <= media
+assert len(nested) == 23 and all(k.startswith(("media/dock-", "media/mfd-")) for k in nested)
+(v3_out / "media").mkdir()
+for i, item in enumerate(v3["assets"]):
+    key = item["path"].removeprefix("../complete-v2/")
+    if key in nested:
+        item["path"] = key
+        (v3_out / key).write_bytes((v2_out / key).read_bytes())
+        web_sums[i] = item["sha256"] + "  " + key
+v3["total"] = sum(item["bytes"] for item in v3["assets"])
+web_doc = (json.dumps(v3, ensure_ascii=False, indent=1) + "\n").encode()
+(v3_out / "assets.json").write_bytes(web_doc)
+web_sums.append(sha256(web_doc) + "  assets.json")
+(v3_out / "SHA256SUMS.txt").write_text("\n".join(web_sums) + "\n")
+total_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+assert total_bytes < 1024**3, total_bytes
+print(f"Verified complete-v3/ with {len(linked)} shared resources and {len(web_sums) + 1} files. Total site size {total_bytes}.")
+
