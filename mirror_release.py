@@ -36,3 +36,30 @@ def download(entry):
 with ThreadPoolExecutor(max_workers=4) as executor:
     size = sum(executor.map(download, manifest["files"]))
 print(f"Verified {len(manifest['files'])} files; {size} bytes.")
+
+# Default entry is a dedicated city-only mobile renderer. Keep the full
+# PC-class release available at full.html. All source data is verified first.
+import base64
+import gzip
+import re
+
+payload = "".join(Path(f"lite-payload/part-{i}.b64").read_text() for i in range(4))
+assert hashlib.sha256(payload.encode()).hexdigest() == "a341dba2961f68ef751b1145338590abd1e98a7f373dd6b27870b03ec50206f4"
+lite = gzip.decompress(base64.b64decode(payload, validate=True)).decode()
+full_js = (out / "mobile.js").read_text()
+human = re.search(r'window\.dockHuman="([^"]+)"', full_js).group(1)
+hdr = re.search(r'window\.stationHDR="([^"]+)"', full_js).group(1)
+lite = lite.replace("__DOCKLITE_HUMAN__", human).replace("__DOCKLITE_HDR__", hdr)
+for match in re.finditer(r"[A-Za-z0-9+/=]+", full_js):
+    if match.end() - match.start() == 4109472 and hashlib.sha256(match.group().encode()).hexdigest() == "e69ad232312d0e5ac3ef59e606dc4cf30c0a162c6097613328b981ed7195a4f6":
+        lite = lite.replace("__DOCKLITE_PAYLOAD_0__", match.group())
+        break
+assert "__DOCKLITE_" not in lite
+lite_bytes = lite.encode()
+assert hashlib.sha256(lite_bytes).hexdigest() == "d11781b19f33ff9a05a3e18e6bdf50c5018750877bcb931e6da2ee4a9657e0ac"
+lite_index = Path("lite-index.html").read_bytes()
+assert hashlib.sha256(lite_index).hexdigest() == "e23b47ebff8a4e3b66df91d8a70b26730e28b7efe3c315fd2e3a8a6310ea883a"
+(out / "full.html").write_bytes((out / "index.html").read_bytes())
+(out / "index.html").write_bytes(lite_index)
+(out / "lite.js").write_bytes(lite_bytes)
+print("Mobile Lite and Full entries verified; lightweight city is the default.")
