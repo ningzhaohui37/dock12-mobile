@@ -105,3 +105,46 @@ with ThreadPoolExecutor(max_workers=6) as executor:
     complete_size = sum(executor.map(download_complete, complete["files"]))
 assert complete_size == 365644055
 print(f"Verified complete mobile release: {len(complete['files'])} files, {complete_size} bytes, path complete/")
+
+
+# Independent inspection repair candidate. Reuse the bytes already verified in
+# complete/ where unchanged; fetch only the new static files from the patch origin.
+v2 = json.loads(Path("complete-v2-manifest.json").read_text())
+assert v2["source"] == "https://dock12-inspection-patch-20261227.looseladle65.chatgpt.site/"
+assert len(v2["files"]) == 311
+v2_out = out / "complete-v2"
+
+def download_v2(entry):
+    path = Path(entry["path"])
+    assert not path.is_absolute() and ".." not in path.parts
+    target = v2_out / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if path.as_posix() == "index.html":
+        data = base64.b64decode(v2["index_b64"], validate=True)
+    elif entry.get("reuse"):
+        old_path = Path(entry["reuse"])
+        assert not old_path.is_absolute() and ".." not in old_path.parts
+        data = (complete_out / old_path).read_bytes()
+    else:
+        import time
+        url = v2["source"] + quote(path.as_posix(), safe="/")
+        for attempt in range(3):
+            try:
+                with urlopen(url, timeout=90) as response:
+                    data = response.read(entry["size"] + 1)
+                assert len(data) == entry["size"] and hashlib.sha256(data).hexdigest() == entry["sha256"], path
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(2 ** attempt)
+    assert len(data) == entry["size"] and hashlib.sha256(data).hexdigest() == entry["sha256"], path
+    target.write_bytes(data)
+    return len(data)
+
+with ThreadPoolExecutor(max_workers=6) as executor:
+    v2_size = sum(executor.map(download_v2, v2["files"]))
+assert v2_size == 365682339
+total_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+assert total_bytes < 1024**3, total_bytes
+print(f"Verified inspection candidate: {len(v2['files'])} files, {v2_size} bytes; path complete-v2/. All versions total {total_bytes} bytes.")
