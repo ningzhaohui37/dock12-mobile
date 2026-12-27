@@ -63,3 +63,45 @@ assert hashlib.sha256(lite_index).hexdigest() == "e23b47ebff8a4e3b66df91d8a70b26
 (out / "index.html").write_bytes(lite_index)
 (out / "lite.js").write_bytes(lite_bytes)
 print("Mobile Lite and Full entries verified; lightweight city is the default.")
+
+
+# Verified complete high-quality mobile release, independently hosted under
+# complete/. Keep previous Lite and full.html intact for rollback.
+complete = json.loads(Path("complete-manifest.json").read_text())
+origins = complete["sources"]
+assert origins == [
+    "https://dock12-complete-20261227.looseladle65.chatgpt.site/",
+    "https://dock12-complete-assets-20261227.looseladle65.chatgpt.site/",
+]
+assert len(complete["files"]) == 311
+complete_out = out / "complete"
+
+def download_complete(entry):
+    path = Path(entry["path"])
+    assert not path.is_absolute() and ".." not in path.parts
+    target = complete_out / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if path.as_posix() == "index.html":
+        data = base64.b64decode(complete["index_b64"], validate=True)
+    else:
+        url = origins[entry["origin"]] + quote(path.as_posix(), safe="/")
+        import time
+        for attempt in range(3):
+            try:
+                with urlopen(url, timeout=90) as response:
+                    data = response.read(entry["size"] + 1)
+                if len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                    raise RuntimeError(f"Complete release hash mismatch: {path}")
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(2 ** attempt)
+    assert len(data) == entry["size"] and hashlib.sha256(data).hexdigest() == entry["sha256"], path
+    target.write_bytes(data)
+    return len(data)
+
+with ThreadPoolExecutor(max_workers=6) as executor:
+    complete_size = sum(executor.map(download_complete, complete["files"]))
+assert complete_size == 365644055
+print(f"Verified complete mobile release: {len(complete['files'])} files, {complete_size} bytes, path complete/")
