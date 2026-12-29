@@ -213,3 +213,89 @@ total_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 assert total_bytes < 1024**3, total_bytes
 print(f"Verified complete-v3/ with {len(linked)} shared resources and {len(web_sums) + 1} files. Total site size {total_bytes}.")
 
+
+
+
+# Komorebi: a new, independent HTML entry beside complete-v3, sharing only
+# verified immutable media. Leave every earlier entry and resource untouched.
+import io
+from pathlib import PurePosixPath
+
+kom_bytes = b"".join(base64.b64decode(Path(f"komorebi-patch/part-{i:02}.b64").read_text(), validate=True) for i in range(12))
+assert len(kom_bytes) == 6195565
+assert sha256(kom_bytes) == "31698cef3ceeb0470dc4fd0327546b806c83f60c2e75858a3c350a742c9171f0"
+kom_root = out / "complete-v3"
+kom_app = kom_root / "komorebi-app"
+assert not (kom_root / "komorebi.html").exists() and not kom_app.exists()
+kom_app.mkdir()
+with zipfile.ZipFile(io.BytesIO(kom_bytes)) as z:
+    original_manifest = z.read("assets.json")
+    kom = json.loads(original_manifest)
+    expected = {ln[66:]: ln[:64] for ln in z.read("SHA256SUMS.txt").decode().splitlines()}
+    assert len(expected) == 324 and expected.pop("assets.json") == sha256(original_manifest)
+    assert len(kom["assets"]) == 323 and kom["entry"] == "game-44HXUCVI.js"
+    paths = {item["path"] for item in kom["assets"]}
+    kom_media = {key for key in paths if key.startswith("media/")}
+    new_media = {key for key in kom_media if key in z.namelist()}
+    assert len(kom_media) == 292 and new_media == {"media/food-c996cdabcc4e82c104.png", "media/map-lots-a5118e70f450ff.bin"}
+    refs = set()
+    for item in kom["assets"]:
+        key = item["path"]
+        p = PurePosixPath(key)
+        assert not p.is_absolute() and ".." not in p.parts and key == p.as_posix()
+        data = z.read(key) if key in z.namelist() else (v2_out / key).read_bytes()
+        assert len(data) == item["bytes"] and sha256(data) == expected.pop(key) == item["sha256"], key
+        if key.startswith("app/") and key.endswith(".js"):
+            found = re.findall(rb'"\./(media/[^"]+)"', data)
+            assert len(found) == data.count(b"./media/"), key
+            refs.update(ref.decode() for ref in found)
+    assert not expected and len(refs) == 269 and refs <= kom_media
+    nested = kom_media - refs
+    assert len(nested) == 23 and not nested.intersection(new_media)
+    for key in nested:
+        assert sha256((kom_root / key).read_bytes()) == sha256((v2_out / key).read_bytes()), key
+    kom_sums = []
+    for item in kom["assets"]:
+        key = item["path"]
+        if key in kom_media:
+            if key in new_media:
+                dest = kom_root / key
+                assert not dest.exists(), key
+                dest.parent.mkdir(exist_ok=True)
+                dest.write_bytes(z.read(key))
+            elif key not in nested:
+                item["path"] = "../complete-v2/" + key
+        else:
+            data = z.read(key)
+            if key.startswith("app/"):
+                def share_media(match):
+                    ref = match.group(1).decode()
+                    return match.group(0) if ref in new_media else b'"../complete-v2/' + match.group(1) + b'"'
+                if key.endswith(".js"):
+                    data = re.sub(rb'"\./(media/[^"]+)"', share_media, data)
+                    data = data.replace(b'"./app/', b'"./komorebi-app/')
+                dest_key = "komorebi-app/" + key.removeprefix("app/")
+            elif key == "index.html":
+                assert data.count(b'./app/') == 1
+                data = data.replace(b'./app/', b'./komorebi-app/')
+                dest_key = "komorebi.html"
+            else:
+                dest_key = "komorebi-" + key
+            dest = kom_root / dest_key
+            assert not dest.exists(), dest
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_bytes(data)
+            item.update(path=dest_key, bytes=len(data), sha256=sha256(data))
+        kom_sums.append(item["sha256"] + "  " + item["path"])
+    # Verify every actual URL's referenced bytes in the deployed tree.
+    for item in kom["assets"]:
+        f = kom_root / item["path"]
+        assert f.is_file() and f.stat().st_size == item["bytes"] and sha256(f.read_bytes()) == item["sha256"], item["path"]
+    kom["total"] = sum(i["bytes"] for i in kom["assets"])
+    kom_doc = (json.dumps(kom, ensure_ascii=False, indent=1) + "\n").encode()
+    (kom_root / "komorebi-assets.json").write_bytes(kom_doc)
+    kom_sums.append(sha256(kom_doc) + "  komorebi-assets.json")
+    (kom_root / "komorebi-SHA256SUMS.txt").write_text("\n".join(kom_sums) + "\n")
+total_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+assert total_bytes < 1024**3, total_bytes
+print(f"Verified Komorebi: {len(kom['assets'])} assets; {total_bytes} total bytes. Play complete-v3/komorebi.html; original versions unchanged.")
