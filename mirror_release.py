@@ -299,3 +299,87 @@ with zipfile.ZipFile(io.BytesIO(kom_bytes)) as z:
 total_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 assert total_bytes < 1024**3, total_bytes
 print(f"Verified Komorebi: {len(kom['assets'])} assets; {total_bytes} total bytes. Play complete-v3/komorebi.html; original versions unchanged.")
+
+# Additional immutable, uncompressed editions. Reuse Komorebi's signed-off
+# source bytes and already verified media paths. Only app URLs are relocated.
+def publish_sibling(name, source_hash):
+    assert re.fullmatch(r"[a-z][a-z0-9-]{1,31}", name)
+    patch_root = Path("editions") / name
+    payload = (patch_root / "assets.json").read_bytes()
+    doc = json.loads(payload)
+    items = doc["assets"]
+    assert len(items) == doc["files"] == len({x["path"] for x in items})
+    original = [x["sha256"] + "  " + x["path"] for x in items]
+    original.append(sha256(payload) + "  assets.json")
+    assert sha256(("\n".join(original) + "\n").encode()) == source_hash
+    assert re.fullmatch(r"game-[A-Z0-9]+\.js", doc["entry"])
+    root = out / "complete-v3"
+    app = name + "-app"
+    assert not (root / app).exists()
+    shared = {x["path"].removeprefix("../complete-v2/"): x["path"]
+              for x in kom["assets"] if x["path"].startswith(("media/", "../complete-v2/media/"))}
+    assert {x["path"] for x in items if x["path"].startswith("media/")} == set(shared)
+    used = {"assets.json"}
+    linked = set()
+    def reference(match):
+        key = match.group(1).decode()
+        linked.add(key)
+        path = shared[key]
+        return ('"' + (path if path.startswith("../") else "./" + path) + '"').encode()
+
+    def add(key, data):
+        dest = root / key
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as stream:
+            stream.write(data)
+
+    with zipfile.ZipFile(io.BytesIO(kom_bytes)) as raw:
+        for item in items:
+            key = item["path"]
+            if key in shared:
+                item["path"] = shared[key]
+                continue
+            assert key in ("index.html", "licenses.txt") or re.fullmatch(r"app/(game|part)-[A-Z0-9]+\.js", key)
+            if (patch_root / key).is_file():
+                used.add(key)
+                data = (patch_root / key).read_bytes()
+            else:
+                data = raw.read(key)
+                if key == "index.html":
+                    data = data.replace(kom["entry"].encode(), doc["entry"].encode())
+            assert len(data) == item["bytes"] and sha256(data) == item["sha256"], key
+            if key.startswith("app/"):
+                asset_re = rb'"\./(media/[^"]+)"'
+                assert len(re.findall(asset_re, data)) == data.count(b"./media/")
+                data = re.sub(asset_re, reference, data)
+                # Workers resolve relative to the document, not the module.
+                data = data.replace(b'"./app/', ('"./' + app + '/').encode())
+                target = app + "/" + key.removeprefix("app/")
+            elif key == "index.html":
+                assert data.count(b"./app/") == 1
+                data = data.replace(b"./app/", ("./" + app + "/").encode())
+                target = name + ".html"
+            else:
+                target = name + "-" + key
+            add(target, data)
+            item.update(path=target, bytes=len(data), sha256=sha256(data))
+    assert used == {p.relative_to(patch_root).as_posix() for p in patch_root.rglob("*") if p.is_file()}
+    assert all(shared[k] == k for k in shared.keys() - linked)
+    assert (root / app / doc["entry"]).is_file()
+    sums = []
+    for item in items:
+        key = item["path"]
+        result = root / key
+        assert result.stat().st_size == item["bytes"] and sha256(result.read_bytes()) == item["sha256"], key
+        sums.append(item["sha256"] + "  " + key)
+    doc["total"] = sum(x["bytes"] for x in items)
+    doc["max"] = max(x["bytes"] for x in items)
+    web = (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode()
+    add(name + "-assets.json", web)
+    sums.append(sha256(web) + "  " + name + "-assets.json")
+    add(name + "-SHA256SUMS.txt", ("\n".join(sums) + "\n").encode())
+    size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    assert size < 1024**3, size
+    print(f"Verified complete-v3/{name}.html with {len(items)} assets, {len(shared)} shared media. Site size {size} bytes.")
+
+publish_sibling('campus', 'f7f3b94f9af70cea4e1c20c348db26e310bd17371f818510619b5ad435cfaa01')
